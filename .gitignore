@@ -1,0 +1,52 @@
+# Governance / Context Pack
+council-packet.md
+
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+build/
+develop-eggs/
+dist/
+downloads/
+eggs/
+.eggs/
+lib/
+lib64/
+parts/
+sdist/
+var/
+wheels/
+share/python-wheels/
+*.egg-info/
+.installed.cfg
+*.egg
+MANIFEST
+.pytest_cache/
+.coverage
+htmlcov/
+.mypy_cache/
+.ruff_cache/
+
+# Virtual Environments
+venv/
+.venv/
+env/
+ENV/
+
+# Node / Frontend (caso surja temporariamente)
+node_modules/
+
+# Environment & Secrets
+.env
+.env.*
+
+# Logs & Temp
+*.log
+logs/
+tmp/
+temp/
+.DS_Store
+Thumbs.db
