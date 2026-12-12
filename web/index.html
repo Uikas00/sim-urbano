@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Simulador Urbano Homeostático (v1)</title>
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+  <div class="app-shell">
+    <header class="topbar">
+      <div class="brand">
+        <span class="brand-dot"></span>
+        <div>
+          <h1>Simulador Urbano Homeostático <span class="badge">v1</span></h1>
+          <p class="subtitle">Grafos Duais · Crescimento N<sup>1.15</sup> · Retroalimentação Adaptativa</p>
+        </div>
+      </div>
+
+      <div class="lens-switcher" role="group" aria-label="Lentes visuais">
+        <button class="lens-btn active" data-lens="landuse" type="button">1. Uso do Solo &amp; Homeostase</button>
+        <button class="lens-btn" data-lens="flows" type="button">2. Fluxos &amp; Saturação</button>
+        <button class="lens-btn" data-lens="impedance" type="button">3. Impedância &amp; Serviços</button>
+      </div>
+    </header>
+
+    <main class="workspace">
+      <section class="canvas-stage">
+        <div class="canvas-toolbar">
+          <span class="hint">Dica: clique em uma aresta para cortar/religar a via · passe o mouse para inspecionar</span>
+          <span id="status-pill" class="status-pill">Pronto</span>
+        </div>
+        <div class="canvas-wrap">
+          <canvas id="world-canvas"></canvas>
+        </div>
+        <div id="legend-bar" class="legend-bar"></div>
+      </section>
+
+      <aside class="sidebar">
+        <section class="panel">
+          <h2>Controles da Simulação</h2>
+          <div class="btn-row">
+            <button id="btn-step-1" class="btn primary" type="button">Step (+1)</button>
+            <button id="btn-step-5" class="btn" type="button">Step (+5)</button>
+            <button id="btn-play" class="btn accent" type="button">Play</button>
+            <button id="btn-reset" class="btn danger" type="button">Reset</button>
+          </div>
+
+          <div class="form-grid">
+            <label>
+              <span>Preset</span>
+              <select id="select-preset">
+                <option value="homeostatic">homeostatic</option>
+                <option value="rigid_radial">rigid_radial</option>
+                <option value="japan_far_only">japan_far_only</option>
+              </select>
+            </label>
+
+            <label>
+              <span>Geometria</span>
+              <select id="select-geometry">
+                <option value="hex_666">hex_666 (6.6.6)</option>
+                <option value="oct_488">oct_488 (4.8.8)</option>
+              </select>
+            </label>
+
+            <label>
+              <span>Seed</span>
+              <input id="input-seed" type="number" value="42" step="1">
+            </label>
+          </div>
+
+          <div class="flags-group">
+            <span class="flags-title">Regras Homeostáticas (Reset para aplicar)</span>
+            <label class="flag-item"><input type="checkbox" id="flag-far-brake" checked> Freio FAR (Densidade)</label>
+            <label class="flag-item"><input type="checkbox" id="flag-modal-upgrade" checked> Upgrade Modal (BRT/Metrô)</label>
+            <label class="flag-item"><input type="checkbox" id="flag-subcenter" checked> Nucleação de Subcentros</label>
+            <label class="flag-item"><input type="checkbox" id="flag-freight-sep" checked> Ferrovia Isolada (Carga)</label>
+            <label class="flag-item"><input type="checkbox" id="flag-pollution-buffer" checked> Buffer de Poluição</label>
+          </div>
+        </section>
+
+        <section class="panel">
+          <h2>Indicadores da Época</h2>
+          <div class="kpi-grid">
+            <div class="kpi"><span class="kpi-label">Época</span><strong id="kpi-epoch">0</strong></div>
+            <div class="kpi"><span class="kpi-label">População</span><strong id="kpi-pop">0</strong></div>
+            <div class="kpi"><span class="kpi-label">Impedância Média</span><strong id="kpi-impedance">0.00</strong></div>
+            <div class="kpi"><span class="kpi-label">Qualidade Serviço</span><strong id="kpi-service">1.00</strong></div>
+            <div class="kpi"><span class="kpi-label">Saturação Máx.</span><strong id="kpi-sat">0.00</strong></div>
+            <div class="kpi"><span class="kpi-label">Subcentros</span><strong id="kpi-subcenters">0</strong></div>
+            <div class="kpi"><span class="kpi-label">Obras Ativas</span><strong id="kpi-orders">0</strong></div>
+            <div class="kpi"><span class="kpi-label">Células c/ Freio</span><strong id="kpi-brakes">0</strong></div>
+          </div>
+        </section>
+
+        <section class="panel">
+          <h2>Curva Temporal (Impedância &amp; Serviço)</h2>
+          <canvas id="history-chart" width="320" height="140"></canvas>
+          <div class="chart-legend">
+            <span><i class="swatch imp"></i> Impedância Média</span>
+            <span><i class="swatch svc"></i> Qualidade Serviço (0–1)</span>
+          </div>
+        </section>
+
+        <section class="panel inspector-panel">
+          <h2>Inspetor Espacial</h2>
+          <div id="inspector-content" class="inspector-content">
+            Passe o mouse ou clique sobre uma célula ou aresta no mapa.
+          </div>
+        </section>
+      </aside>
+    </main>
+  </div>
+
+  <script type="module" src="/app.js"></script>
+</body>
+</html>
