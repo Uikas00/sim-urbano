@@ -15,3 +15,14 @@
 - **Consequências:**
   - *Positivas:* Rastreabilidade entre decisões do Conselho e execução; auditoria objetiva via `council-packet.md`; prevenção de regressões e escopo extra.
   - *Negativas:* Pequena sobrecarga documental ao iniciar e encerrar cada tarefa.
+
+## ADR-003: Calibração Evolutiva, Nucleação Híbrida de Lösch (K=3/K=4) e Telemetria de Eventos (v1.1)
+- **Status:** Aprovada
+- **Contexto:** Experimentos pós-v1 revelaram três limitações: (1) curvas de impedância e serviço estabilizavam em linha reta após poucas épocas por lotação física silenciosa do mapa e clamping em `service_quality`; (2) a nucleação gerava apenas polos por isolamento ($K=3$), sem capturar subcentros de corredor/transbordo ($K=4$ / TOD); e (3) o frontend carecia de legendas sensíveis à lente, métricas de ocupação e explicações legíveis sem violar o princípio de frontend "burro".
+- **Decisão:**
+  1. Expor `total_capacity`, `map_occupancy`, `unmet_demand` e `SimulationEvent` diretamente nos contratos Pydantic do backend (`core/models.py`), recalibrando a taxa de crescimento e atrelando o aumento progressivo de `far_max` à conclusão de `brt`, `metro` e promoção a `subcenter`.
+  2. Adicionar rastreamento de fluxo de passagem (`cell.through_flow`), discriminador `cell.subcenter_kind` (`"k3"` | `"k4"`) e modo configurável `nucleation_mode` (`"k3_only"` | `"k4_corridor"` | `"losch_hybrid"`), penalizando subcentros $K=4$ sobre vias ainda no modal `local` para refletir atrito entre tráfego local e expresso.
+  3. Consumir esses contratos e os limiares de `state.config` diretamente em `web/` para legendas dinâmicas, gráfico com ocupação e marcadores de eventos, inspetor traduzido e mini-feed da época.
+- **Consequências:**
+  - *Positivas:* Distinção clara entre homeostase real e lotação física; fôlego evolutivo de 30–50+ épocas; testes A/B comparativos entre $K=3$, $K=4$ e híbrido; frontend totalmente explicativo sem duplicar regras urbanas.
+  - *Negativas:* Pequeno aumento no tamanho do snapshot JSON por época devido ao histórico de `SimulationEvent` e novos campos em `Cell`/`EpochMetrics`, perfeitamente tolerável na escala de 30–60 macro-células.

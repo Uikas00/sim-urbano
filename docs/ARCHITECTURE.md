@@ -1,4 +1,4 @@
-# ARCHITECTURE.md — Simulador Urbano Procedural Homeostático (v1)
+# ARCHITECTURE.md — Simulador Urbano Procedural Homeostático (v1.1)
 
 ## 1. Visão Geral do Produto
 Protótipo de simulador macro-urbano procedural projetado para experimentar regras de crescimento adaptativo (homeostase urbana) sobre grafos espaciais duais. Em vez de um plano diretor estático, o sistema testa como regras locais de retroalimentação (freio de densidade estilo Japão, upgrade modal com latência, nucleação de subcentros, separação de passageiros vs. carga e buffers de poluição) respondem ao crescimento populacional superlinear ($N^{1,15}$) em um território com restrições geográficas fixas.
@@ -20,7 +20,8 @@ Protótipo de simulador macro-urbano procedural projetado para experimentar regr
    - Topografia simplificada com **1 rio** (custo multiplicado de travessia/ponte) e **2 âncoras fixas** (1 polo extrativista/industrial e 1 porto).
    - **2 camadas de fluxo** no grafo de Delaunay: Passageiros (`Local` → `BRT` → `Metrô`) e Carga Pesada (`Caminhão` → `Ferrovia Isolada`, com peso viário $2{,}5\times$).
    - **Latência explícita de obras:** Upgrades de aresta entram em fila de construção por $k$ épocas antes de liberar nova capacidade.
-5. **Frontend "Burro":** O JavaScript no Canvas apenas envia comandos (`reset`, `step`, `toggle_edge`, `set_preset`) e renderiza o snapshot JSON retornado pelo backend. Nenhuma regra urbana pode ser duplicada no frontend.
+5. **Frontend "Burro":** O JavaScript no Canvas apenas envia comandos (`reset`, `step`, `toggle_edge`, `set_preset`) e renderiza o snapshot JSON retornado pelo backend, consumindo limiares de `SimConfig`, telemetria de ocupação (`total_capacity`, `map_occupancy`, `unmet_demand`) e `SimulationEvent` para legendas dinâmicas e feed de eventos. Nenhuma regra urbana pode ser duplicada no frontend.
+6. **Evolução Calibrada e Nucleação Híbrida de Lösch (v1.1):** O motor sustenta dinâmica de 30–50+ épocas com verticalização progressiva de `far_max` atrelada a `brt`/`metro`/`subcenter`, rastreamento de fluxo de passagem (`cell.through_flow`) e nucleação configurável via `nucleation_mode` (`k3_only`, `k4_corridor`, `losch_hybrid`) distinguindo subcentros por isolamento ($K=3$) e de corredor/TOD ($K=4$).
 
 ## 4. Divisão de Módulos do Sistema
 ```text
@@ -31,7 +32,7 @@ Protótipo de simulador macro-urbano procedural projetado para experimentar regr
 │       ├── __init__.py
 │       ├── core/
 │       │   ├── config.py           # SimConfig e presets (homeostatic, rigid_radial, japan_far_only)
-│       │   ├── models.py           # Modelos Pydantic: Cell, Edge, ConstructionOrder, EpochMetrics, WorldState
+│       │   ├── models.py           # Modelos Pydantic: Cell, Edge, ConstructionOrder, EpochMetrics, SimulationEvent, WorldState
 │       │   └── generator.py        # Gerador determinístico de malha (6.6.6 / 4.8.8), rio e âncoras fixas
 │       ├── rules/
 │       │   ├── demand.py           # Crescimento superlinear (N^1.15) e alocação de população/atividade
