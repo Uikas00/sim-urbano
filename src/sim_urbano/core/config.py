@@ -8,6 +8,7 @@ from pydantic import BaseModel, Field
 
 GeometryMode = Literal["hex_666", "oct_488"]
 PresetName = Literal["homeostatic", "rigid_radial", "japan_far_only"]
+NucleationMode = Literal["k3_only", "k4_corridor", "losch_hybrid"]
 
 
 class SimConfig(BaseModel):
@@ -17,8 +18,10 @@ class SimConfig(BaseModel):
     preset: PresetName = "homeostatic"
     geometry_mode: GeometryMode = "hex_666"
     target_cells: int = Field(default=42, ge=16, le=120)
+    nucleation_mode: NucleationMode = "losch_hybrid"
 
     # Dinamica macro-urbana e transporte
+    growth_base_delta: float = Field(default=11.0, gt=0.0)
     superlinear_exponent: float = Field(default=1.15, gt=0.0)
     freight_road_weight: float = Field(default=2.5, ge=1.0)
     construction_latency: int = Field(default=3, ge=1)
@@ -36,6 +39,13 @@ class SimConfig(BaseModel):
     default_far_max: float = Field(default=4.0, gt=0.0)
     brake_far_max: float = Field(default=1.5, gt=0.0)
     pollution_buffer_threshold: float = Field(default=0.7, gt=0.0)
+
+    # Verticalizacao progressiva (estilo japones) e nucleacao K4 de Lösch
+    brt_far_multiplier: float = Field(default=1.65, ge=1.0)
+    metro_far_multiplier: float = Field(default=2.8, ge=1.0)
+    subcenter_far_multiplier: float = Field(default=1.35, ge=1.0)
+    k4_through_flow_threshold: float = Field(default=28.0, gt=0.0)
+    k4_local_friction_factor: float = Field(default=1.35, ge=1.0)
 
     # Flags plugaveis do pipeline de regras
     enable_far_brake: bool = True

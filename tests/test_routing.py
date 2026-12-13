@@ -75,3 +75,57 @@ def test_edge_cut_redistributes_flow_and_isolated_cell_handles_no_path() -> None
     assert isolated_state.get_cell(center.id).impedance == pytest.approx(
         DISCONNECTION_IMPEDANCE_PENALTY
     )
+
+
+def test_route_flows_populates_and_resets_through_flow() -> None:
+    cfg = SimConfig(seed=42, geometry_mode="hex_666", target_cells=42)
+    state = inject_demand(generate_world(cfg), cfg)
+    routed = route_flows(state, cfg)
+
+    intermediate_flows = [c.through_flow for c in routed.cells if c.through_flow > 0.0]
+    assert len(intermediate_flows) > 0
+
+    # Re-executar route_flows nao acumula sobre o valor anterior
+    routed_twice = route_flows(routed.model_copy(deep=True), cfg)
+    assert [c.through_flow for c in routed_twice.cells] == pytest.approx(
+        [c.through_flow for c in routed.cells]
+    )
+
+
+def test_k4_local_friction_increases_saturation_compared_to_brt_and_non_k4() -> None:
+    cfg = SimConfig(seed=42, geometry_mode="hex_666", target_cells=42)
+    base_state = inject_demand(generate_world(cfg), cfg)
+    baseline = route_flows(base_state.model_copy(deep=True), cfg)
+
+    # Escolhe uma aresta local com fluxo de passageiros relevante conectada a celula nao-ancora
+    target_edge = max(
+        (
+            e
+            for e in baseline.edges
+            if e.passenger_modal == "local" and e.passenger_flow > 0.0
+        ),
+        key=lambda e: e.passenger_flow,
+    )
+    k4_cell_id = target_edge.source
+
+    local_k4_state = base_state.model_copy(deep=True)
+    local_k4_cell = local_k4_state.get_cell(k4_cell_id)
+    local_k4_cell.role = "subcenter"
+    local_k4_cell.subcenter_kind = "k4"
+    local_k4_state = route_flows(local_k4_state, cfg)
+
+    brt_k4_state = base_state.model_copy(deep=True)
+    brt_k4_cell = brt_k4_state.get_cell(k4_cell_id)
+    brt_k4_cell.role = "subcenter"
+    brt_k4_cell.subcenter_kind = "k4"
+    brt_edge = brt_k4_state.get_edge(target_edge.id)
+    brt_edge.passenger_modal = "brt"
+    brt_edge.passenger_capacity = cfg.base_passenger_capacity * 2.4
+    brt_k4_state = route_flows(brt_k4_state, cfg)
+
+    assert local_k4_state.get_edge(target_edge.id).saturation > baseline.get_edge(
+        target_edge.id
+    ).saturation
+    assert local_k4_state.get_edge(target_edge.id).saturation > brt_k4_state.get_edge(
+        target_edge.id
+    ).saturation

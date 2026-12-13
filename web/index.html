@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Simulador Urbano Homeostático (v1)</title>
+  <title>Simulador Urbano Homeostático (v1.1)</title>
   <link rel="stylesheet" href="/styles.css">
 </head>
 <body>
@@ -12,8 +12,8 @@
       <div class="brand">
         <span class="brand-dot"></span>
         <div>
-          <h1>Simulador Urbano Homeostático <span class="badge">v1</span></h1>
-          <p class="subtitle">Grafos Duais · Crescimento N<sup>1.15</sup> · Retroalimentação Adaptativa</p>
+          <h1>Simulador Urbano Homeostático <span class="badge">v1.1</span></h1>
+          <p class="subtitle">Grafos Duais · Crescimento N<sup>1.15</sup> · Retroalimentação Adaptativa &amp; Lösch</p>
         </div>
       </div>
 
@@ -65,6 +65,15 @@
             </label>
 
             <label>
+              <span>Modo de Nucleação</span>
+              <select id="select-nucleation-mode">
+                <option value="losch_hybrid">losch_hybrid (Híbrido K3+K4)</option>
+                <option value="k3_only">k3_only (Isolamento K3)</option>
+                <option value="k4_corridor">k4_corridor (Corredor/TOD K4)</option>
+              </select>
+            </label>
+
+            <label>
               <span>Seed</span>
               <input id="input-seed" type="number" value="42" step="1">
             </label>
@@ -85,21 +94,30 @@
           <div class="kpi-grid">
             <div class="kpi"><span class="kpi-label">Época</span><strong id="kpi-epoch">0</strong></div>
             <div class="kpi"><span class="kpi-label">População</span><strong id="kpi-pop">0</strong></div>
+            <div class="kpi"><span class="kpi-label">Ocupação do Mapa</span><strong id="kpi-occupancy">0.0%</strong></div>
+            <div class="kpi" id="kpi-unmet-card"><span class="kpi-label">Demanda Reprimida</span><strong id="kpi-unmet">0.0</strong></div>
             <div class="kpi"><span class="kpi-label">Impedância Média</span><strong id="kpi-impedance">0.00</strong></div>
             <div class="kpi"><span class="kpi-label">Qualidade Serviço</span><strong id="kpi-service">1.00</strong></div>
             <div class="kpi"><span class="kpi-label">Saturação Máx.</span><strong id="kpi-sat">0.00</strong></div>
-            <div class="kpi"><span class="kpi-label">Subcentros</span><strong id="kpi-subcenters">0</strong></div>
+            <div class="kpi"><span class="kpi-label">Subcentros (K3 / K4)</span><strong id="kpi-subcenters">0 (0 / 0)</strong></div>
             <div class="kpi"><span class="kpi-label">Obras Ativas</span><strong id="kpi-orders">0</strong></div>
             <div class="kpi"><span class="kpi-label">Células c/ Freio</span><strong id="kpi-brakes">0</strong></div>
           </div>
         </section>
 
         <section class="panel">
-          <h2>Curva Temporal (Impedância &amp; Serviço)</h2>
-          <canvas id="history-chart" width="320" height="140"></canvas>
+          <h2>Curva Temporal (Impedância, Serviço &amp; Ocupação)</h2>
+          <canvas id="history-chart" width="320" height="150"></canvas>
           <div class="chart-legend">
             <span><i class="swatch imp"></i> Impedância Média</span>
             <span><i class="swatch svc"></i> Qualidade Serviço (0–1)</span>
+            <span><i class="swatch occ"></i> Ocupação do Mapa (0–100%)</span>
+            <span class="chart-markers-legend">
+              Marcadores:
+              <i class="event-tick-dot k3"></i> K3
+              <i class="event-tick-dot k4"></i> K4
+              <i class="event-tick-dot obra"></i> Obra
+            </span>
           </div>
         </section>
 
@@ -107,6 +125,13 @@
           <h2>Inspetor Espacial</h2>
           <div id="inspector-content" class="inspector-content">
             Passe o mouse ou clique sobre uma célula ou aresta no mapa.
+          </div>
+        </section>
+
+        <section class="panel events-panel">
+          <h2>Eventos Recentes</h2>
+          <div id="events-feed" class="events-feed">
+            Nenhum evento registrado até o momento.
           </div>
         </section>
       </aside>

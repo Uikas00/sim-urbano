@@ -21,16 +21,36 @@ def test_static_frontend_routes_serve_html_css_and_js(
     assert root_resp.status_code == 200
     assert "text/html" in root_resp.headers["content-type"]
     assert "world-canvas" in root_resp.text
+    for expected in (
+        "select-nucleation-mode",
+        "events-feed",
+        "kpi-occupancy",
+        "kpi-unmet",
+        "kpi-unmet-card",
+    ):
+        assert expected in root_resp.text
 
     css_resp = client.get("/styles.css")
     assert css_resp.status_code == 200
     assert "text/css" in css_resp.headers["content-type"]
     assert "#world-canvas" in css_resp.text
+    assert ".status-pill.error" in css_resp.text
+    assert "#kpi-unmet-card.alert" in css_resp.text
 
     js_resp = client.get("/app.js")
     assert js_resp.status_code == 200
     assert "javascript" in js_resp.headers["content-type"]
     assert "/api/step" in js_resp.text
+    for expected in (
+        "select-nucleation-mode",
+        "events-feed",
+        "map_occupancy",
+        "unmet_demand",
+        "subcenter_kind",
+        "brake_reason",
+        "through_flow",
+    ):
+        assert expected in js_resp.text
 
 
 def test_get_state_and_post_step_contracts() -> None:
@@ -98,6 +118,33 @@ def test_post_reset_and_post_preset_contracts() -> None:
     # Preset invalido retorna 422
     bad_preset = client.post("/api/preset", json={"preset": "inexistente"})
     assert bad_preset.status_code == 422
+
+    # Reset e Preset aceitam nucleation_mode e rejeitam valor invalido com 422
+    reset_k4 = client.post(
+        "/api/reset",
+        json={"preset": "homeostatic", "nucleation_mode": "k4_corridor"},
+    )
+    assert reset_k4.status_code == 200
+    assert WorldState.model_validate(reset_k4.json()).config.nucleation_mode == "k4_corridor"
+
+    preset_k3 = client.post(
+        "/api/preset",
+        json={"preset": "homeostatic", "nucleation_mode": "k3_only"},
+    )
+    assert preset_k3.status_code == 200
+    assert WorldState.model_validate(preset_k3.json()).config.nucleation_mode == "k3_only"
+
+    assert (
+        client.post("/api/reset", json={"nucleation_mode": "k9_invalido"}).status_code
+        == 422
+    )
+    assert (
+        client.post(
+            "/api/preset",
+            json={"preset": "homeostatic", "nucleation_mode": "k9_invalido"},
+        ).status_code
+        == 422
+    )
 
 
 def test_toggle_edge_contract_and_404() -> None:

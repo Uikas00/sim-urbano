@@ -69,6 +69,7 @@ def _route_passengers(
     ref_len: float,
 ) -> dict[str, list[tuple[float, float, list[Edge]]]]:
     """Atribui fluxos de passageiros via modelo gravitacional e caminhos minimos."""
+    cell_by_id = {c.id: c for c in state.cells}
     origins = sorted([c for c in state.cells if c.population > 0.0], key=lambda c: c.id)
     job_hubs = sorted([c for c in state.cells if c.jobs > 0.0], key=lambda c: c.id)
 
@@ -83,7 +84,7 @@ def _route_passengers(
             weight="passenger_weight",
         )
 
-        attractiveness: list[tuple[str, float, float, list[Edge]]] = []
+        attractiveness: list[tuple[str, float, float, list[str], list[Edge]]] = []
         for dest in job_hubs:
             if dest.id not in distances:
                 continue
@@ -95,7 +96,7 @@ def _route_passengers(
                 edge_lookup[(path_nodes[i], path_nodes[i + 1])]
                 for i in range(len(path_nodes) - 1)
             ]
-            attractiveness.append((dest.id, score, norm_cost, path_edges))
+            attractiveness.append((dest.id, score, norm_cost, path_nodes, path_edges))
 
         if not attractiveness:
             origin_trips[orig.id] = []
@@ -104,12 +105,15 @@ def _route_passengers(
         total_score = sum(item[1] for item in attractiveness)
         commuters = orig.population * 0.55
         trips: list[tuple[float, float, list[Edge]]] = []
-        for dest_id, score, norm_cost, path_edges in attractiveness:
+        for dest_id, score, norm_cost, path_nodes, path_edges in attractiveness:
             share = score / total_score if total_score > 0.0 else 0.0
             flow = commuters * share
             if dest_id != orig.id:
                 for edge in path_edges:
                     edge.passenger_flow = round(edge.passenger_flow + flow, 4)
+                for mid_id in path_nodes[1:-1]:
+                    mid_cell = cell_by_id[mid_id]
+                    mid_cell.through_flow = round(mid_cell.through_flow + flow, 4)
             trips.append((share, norm_cost, path_edges))
         origin_trips[orig.id] = trips
 
@@ -164,15 +168,23 @@ def _route_freight(
 
 
 def _update_saturations(state: WorldState, config: SimConfig) -> None:
+    cell_by_id = {c.id: c for c in state.cells}
     for edge in state.edges:
         if not edge.active:
             continue
+        passenger_flow = edge.passenger_flow
+        if edge.passenger_modal == "local":
+            src_cell = cell_by_id[edge.source]
+            tgt_cell = cell_by_id[edge.target]
+            if src_cell.subcenter_kind == "k4" or tgt_cell.subcenter_kind == "k4":
+                passenger_flow *= config.k4_local_friction_factor
+
         if edge.freight_modal == "road":
             passenger_sat = (
-                edge.passenger_flow + edge.freight_flow * config.freight_road_weight
+                passenger_flow + edge.freight_flow * config.freight_road_weight
             ) / edge.passenger_capacity
         else:
-            passenger_sat = edge.passenger_flow / edge.passenger_capacity
+            passenger_sat = passenger_flow / edge.passenger_capacity
 
         freight_sat = edge.freight_flow / edge.freight_capacity
         edge.saturation = round(max(passenger_sat, freight_sat), 4)
@@ -231,6 +243,9 @@ def _update_cell_impedances(
 
 def route_flows(state: WorldState, config: SimConfig) -> WorldState:
     """Executa roteamento de passageiros e carga, calcula saturacao e impedancia."""
+    for cell in state.cells:
+        cell.through_flow = 0.0
+
     graph, edge_lookup = _build_active_graph(state)
     ref_len = _reference_edge_length(state)
 

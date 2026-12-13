@@ -28,18 +28,17 @@ def evaluate_services(state: WorldState, config: SimConfig) -> WorldState:
             continue
 
         avg_inc_sat = sum(e.saturation for e in active_inc) / len(active_inc)
-        base_quality = 1.0 / (1.0 + 0.35 * cell.impedance + 0.25 * avg_inc_sat)
-
-        bonus = 0.0
+        attenuation = 1.0
         if cell.cell_kind == "macro":
             neighbors = [cell_by_id[nb_id] for nb_id in adjacency[cell.id]]
             if any(nb.role == "plaza_service" for nb in neighbors):
-                bonus += 0.08
+                attenuation *= 0.82
             if cell.role in ("center", "subcenter") or any(
                 nb.role in ("center", "subcenter") for nb in neighbors
             ):
-                bonus += 0.06
+                attenuation *= 0.85
 
-        cell.service_quality = round(min(1.0, max(0.0, base_quality + bonus)), 4)
+        penalty = (0.35 * cell.impedance + 0.25 * avg_inc_sat) * attenuation
+        cell.service_quality = round(1.0 / (1.0 + max(0.0, penalty)), 4)
 
     return state

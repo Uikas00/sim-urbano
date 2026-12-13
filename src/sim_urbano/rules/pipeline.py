@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from sim_urbano.core.config import SimConfig
 from sim_urbano.core.models import EpochMetrics, WorldState
-from sim_urbano.rules.demand import inject_demand
+from sim_urbano.rules.demand import compute_habitable_capacity, inject_demand
 from sim_urbano.rules.homeostasis import advance_construction, apply_homeostasis
 from sim_urbano.rules.routing import route_flows
 from sim_urbano.rules.services import evaluate_services
@@ -31,7 +31,19 @@ def record_metrics(state: WorldState) -> WorldState:
         4,
     )
     subcenter_count = sum(1 for c in state.cells if c.role == "subcenter")
+    k3_subcenter_count = sum(
+        1 for c in state.cells if c.role == "subcenter" and c.subcenter_kind == "k3"
+    )
+    k4_subcenter_count = sum(
+        1 for c in state.cells if c.role == "subcenter" and c.subcenter_kind == "k4"
+    )
     brake_active_cells = sum(1 for c in state.cells if c.brake_active)
+    total_capacity = round(compute_habitable_capacity(state), 4)
+    map_occupancy = (
+        round(total_population / total_capacity, 4) if total_capacity > 0.0 else 0.0
+    )
+    unmet_demand = round(state.last_unmet_demand, 4)
+    event_kinds = sorted({ev.kind for ev in state.events if ev.epoch == state.epoch})
 
     state.history.append(
         EpochMetrics(
@@ -44,6 +56,12 @@ def record_metrics(state: WorldState) -> WorldState:
             active_construction_orders=len(state.construction_queue),
             subcenter_count=subcenter_count,
             brake_active_cells=brake_active_cells,
+            total_capacity=total_capacity,
+            map_occupancy=map_occupancy,
+            unmet_demand=unmet_demand,
+            k3_subcenter_count=k3_subcenter_count,
+            k4_subcenter_count=k4_subcenter_count,
+            event_kinds=event_kinds,
         )
     )
     return state
@@ -54,6 +72,7 @@ def step_epoch(state: WorldState, config: SimConfig | None = None) -> WorldState
     cfg = config if config is not None else state.config
     next_state = state.model_copy(deep=True)
     next_state.config = cfg.model_copy(deep=True)
+    next_state.epoch += 1
 
     next_state = advance_construction(next_state, cfg)
     next_state = inject_demand(next_state, cfg)
@@ -61,7 +80,6 @@ def step_epoch(state: WorldState, config: SimConfig | None = None) -> WorldState
     next_state = evaluate_services(next_state, cfg)
     next_state = apply_homeostasis(next_state, cfg)
 
-    next_state.epoch += 1
     next_state = record_metrics(next_state)
     return next_state
 

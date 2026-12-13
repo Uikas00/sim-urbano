@@ -11,7 +11,7 @@ from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
-from sim_urbano.core.config import GeometryMode, PresetName, get_preset_config
+from sim_urbano.core.config import GeometryMode, NucleationMode, PresetName, get_preset_config
 from sim_urbano.core.generator import generate_world
 from sim_urbano.core.models import WorldState
 from sim_urbano.rules.pipeline import run_simulation, step_epoch
@@ -32,6 +32,7 @@ class ResetRequest(BaseModel):
     seed: int | None = None
     geometry_mode: GeometryMode | None = None
     target_cells: int | None = Field(default=None, ge=16, le=120)
+    nucleation_mode: NucleationMode | None = None
     enable_far_brake: bool | None = None
     enable_modal_upgrade: bool | None = None
     enable_subcenter_nucleation: bool | None = None
@@ -45,6 +46,7 @@ class PresetRequest(BaseModel):
     preset: PresetName
     seed: int | None = None
     geometry_mode: GeometryMode | None = None
+    nucleation_mode: NucleationMode | None = None
 
 
 def create_app() -> FastAPI:
@@ -86,6 +88,11 @@ def create_app() -> FastAPI:
             target_cells = (
                 req.target_cells if req.target_cells is not None else base_cfg.target_cells
             )
+            nucleation_mode = (
+                req.nucleation_mode
+                if req.nucleation_mode is not None
+                else base_cfg.nucleation_mode
+            )
 
             flag_overrides: dict[str, Any] = {}
             for flag_name in (
@@ -105,6 +112,7 @@ def create_app() -> FastAPI:
                     seed=seed,
                     geometry_mode=geometry_mode,
                     target_cells=target_cells,
+                    nucleation_mode=nucleation_mode,
                     **flag_overrides,
                 )
             else:
@@ -112,6 +120,7 @@ def create_app() -> FastAPI:
                     "seed": seed,
                     "geometry_mode": geometry_mode,
                     "target_cells": target_cells,
+                    "nucleation_mode": nucleation_mode,
                     **flag_overrides,
                 }
                 new_cfg = base_cfg.model_copy(update=updates)
@@ -133,6 +142,11 @@ def create_app() -> FastAPI:
                     else base_cfg.geometry_mode
                 ),
                 target_cells=base_cfg.target_cells,
+                nucleation_mode=(
+                    payload.nucleation_mode
+                    if payload.nucleation_mode is not None
+                    else base_cfg.nucleation_mode
+                ),
             )
             current_state = generate_world(new_cfg)
             return current_state

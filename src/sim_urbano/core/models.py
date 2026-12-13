@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from typing import Literal
+from typing import Any, Literal
 
 from pydantic import BaseModel, Field
 
@@ -23,6 +23,16 @@ CellRole = Literal[
 ]
 PassengerModal = Literal["local", "brt", "metro"]
 FreightModal = Literal["road", "rail"]
+SubcenterKind = Literal["k3", "k4"]
+EventKind = Literal[
+    "subcenter_k3",
+    "subcenter_k4",
+    "construction_started",
+    "construction_completed",
+    "far_brake_activated",
+    "far_brake_released",
+    "buffer_created",
+]
 
 
 class Cell(BaseModel):
@@ -41,6 +51,9 @@ class Cell(BaseModel):
     far_max: float = Field(default=4.0, gt=0.0)
     brake_active: bool = False
     is_anchor: bool = False
+    through_flow: float = Field(default=0.0, ge=0.0)
+    subcenter_kind: SubcenterKind | None = None
+    brake_reason: str | None = None
 
 
 class Edge(BaseModel):
@@ -74,6 +87,16 @@ class ConstructionOrder(BaseModel):
     total_epochs: int = Field(ge=1)
 
 
+class SimulationEvent(BaseModel):
+    """Evento estruturado emitido por regras urbanas durante uma epoca."""
+
+    epoch: int = Field(ge=0)
+    kind: EventKind
+    entity_id: str
+    summary: str
+    metadata: dict[str, Any] = Field(default_factory=dict)
+
+
 class EpochMetrics(BaseModel):
     """Indicadores agregados registrados ao final de cada epoca."""
 
@@ -86,6 +109,12 @@ class EpochMetrics(BaseModel):
     active_construction_orders: int = Field(default=0, ge=0)
     subcenter_count: int = Field(default=0, ge=0)
     brake_active_cells: int = Field(default=0, ge=0)
+    total_capacity: float = Field(default=0.0, ge=0.0)
+    map_occupancy: float = Field(default=0.0, ge=0.0)
+    unmet_demand: float = Field(default=0.0, ge=0.0)
+    k3_subcenter_count: int = Field(default=0, ge=0)
+    k4_subcenter_count: int = Field(default=0, ge=0)
+    event_kinds: list[EventKind] = Field(default_factory=list)
 
 
 class WorldState(BaseModel):
@@ -99,6 +128,8 @@ class WorldState(BaseModel):
     history: list[EpochMetrics] = Field(default_factory=list)
     river_line: list[Point2D] = Field(default_factory=list)
     bounds: tuple[float, float, float, float] = (0.0, 0.0, 100.0, 100.0)
+    last_unmet_demand: float = Field(default=0.0, ge=0.0)
+    events: list[SimulationEvent] = Field(default_factory=list)
 
     def get_cell(self, cell_id: str) -> Cell:
         """Retorna uma celula pelo id ou lança KeyError."""

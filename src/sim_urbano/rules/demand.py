@@ -21,8 +21,20 @@ def _cell_pop_capacity(cell: Cell) -> float:
     return cell.far_max * 50.0
 
 
+def compute_habitable_capacity(state: WorldState) -> float:
+    """Soma a capacidade populacional das macro-celulas habitaveis."""
+    return sum(
+        _cell_pop_capacity(c)
+        for c in state.cells
+        if c.cell_kind == "macro"
+        and not c.is_anchor
+        and c.role in ("rural", "residential", "center", "subcenter")
+    )
+
+
 def _allocate_population(state: WorldState, config: SimConfig, delta_pop: float) -> None:
     if delta_pop <= 0.0:
+        state.last_unmet_demand = 0.0
         return
 
     cell_by_id = {cell.id: cell for cell in state.cells}
@@ -43,6 +55,7 @@ def _allocate_population(state: WorldState, config: SimConfig, delta_pop: float)
         and (_cell_pop_capacity(c) - c.population) > 1e-6
     ]
     if not eligible:
+        state.last_unmet_demand = round(max(0.0, delta_pop), 4)
         return
 
     scores: dict[str, float] = {}
@@ -98,6 +111,8 @@ def _allocate_population(state: WorldState, config: SimConfig, delta_pop: float)
         remaining -= allocated_this_round
         active_pool = next_pool
 
+    state.last_unmet_demand = round(max(0.0, remaining), 4)
+
     # Promove rural -> residential ao receber populacao significativa
     for cell in state.cells:
         if cell.role == "rural" and cell.population >= 5.0:
@@ -108,7 +123,10 @@ def inject_demand(state: WorldState, config: SimConfig) -> WorldState:
     """Calcula incremento superlinear de demanda e aloca populacao e empregos."""
     total_pop = sum(c.population for c in state.cells)
     base_pop = max(total_pop, 50.0)
-    delta_pop = 24.0 * ((base_pop / 100.0) ** config.superlinear_exponent)
+    raw_superlinear = (base_pop / 100.0) ** config.superlinear_exponent
+    delta_pop = (
+        1.85 * config.growth_base_delta * raw_superlinear / (1.0 + 0.00095 * base_pop)
+    )
 
     _allocate_population(state, config, delta_pop)
 
